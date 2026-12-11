@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}</style>
+<title>Chat-Prototyp</title>
+<meta name="claude:search" content="Chat-App-Prototyp im Stil von WhatsApp oder Telegram. Man wählt einen Chat, schreibt Nachrichten, sendet Bilder ohne Limit und verschickt Sticker, auch eigene aus Fotos. Zeigt Online-Status, Tippen-Punkte, Sprachnachricht-Aufnahme und Lesehaken. Die Kontakte antworten automatisch als Demo. Messenger-Mockup für das Handy.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: eine Bildschirmhöhe, Chatliste und Unterhaltung wechseln sich ab, Eingabeleiste unten */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --fg:#141a26; --muted:#6a7487; --line:#dde2ec;
+  --accent:#2f5bff; --accent-fg:#ffffff; --in:#ffffff; --out:#2f5bff; --out-fg:#ffffff; --chip:#e4e9f5;
+  --ok:#1fa971; --rec:#e5484d;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --head:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e121b; --surface:#171c28; --fg:#e8ecf5; --muted:#8d97ab; --line:#262d3d;
+  --accent:#6b8bff; --accent-fg:#0e121b; --in:#1c2231; --out:#3d5fe6; --out-fg:#ffffff; --chip:#222a3c;
+  --ok:#3ecf8e; --rec:#ff6b70; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e121b; --surface:#171c28; --fg:#e8ecf5; --muted:#8d97ab; --line:#262d3d;
+  --accent:#6b8bff; --accent-fg:#0e121b; --in:#1c2231; --out:#3d5fe6; --out-fg:#ffffff; --chip:#222a3c;
+  --ok:#3ecf8e; --rec:#ff6b70; color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.4;
+  display:flex;flex-direction:column;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+.view{display:flex;flex-direction:column;flex:1;min-height:0}
+.top{display:flex;align-items:center;gap:12px;padding-block:14px;border-bottom:1px solid var(--line)}
+.top h1{font-family:var(--head);font-size:1.4rem;margin:0;letter-spacing:-.01em;flex:1}
+.top .who{display:flex;flex-direction:column;min-width:0;flex:1}
+.top .who b{font-family:var(--head);font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .who span{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .who span.on{color:var(--ok)}
+.top .who span.act{color:var(--accent)}
+.icon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--fg);flex:none}
+.icon:hover{background:var(--chip)}
+.icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.list{flex:1;overflow-y:auto;min-height:0}
+.row{display:flex;align-items:center;gap:12px;padding-block:12px;border-bottom:1px solid var(--line);width:100%;text-align:left;cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--chip) 50%,transparent)}
+.av{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;flex:none}
+.av.sm{width:38px;height:38px;font-size:.9rem}
+.av.on::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+.av.sm.on::after{width:10px;height:10px}
+.mid{flex:1;min-width:0}
+.mid b{display:block}
+.mid span{display:block;color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mid span.act{color:var(--accent);font-weight:500}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.badge{background:var(--accent);color:var(--accent-fg);border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:grid;place-items:center;font-weight:600}
+.note{font-size:.8rem;color:var(--muted);padding-block:12px;margin:0}
+
+.msgs{flex:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px;padding-block:14px}
+.m{max-width:80%;display:flex;flex-direction:column;gap:2px;min-width:0}
+.m.out{align-self:flex-end;align-items:flex-end}
+.m.in{align-self:flex-start;align-items:flex-start}
+.bub{padding:8px 12px;border-radius:16px;background:var(--in);overflow-wrap:anywhere;border:1px solid var(--line)}
+.m.out .bub{background:var(--out);color:var(--out-fg);border-color:transparent}
+.m.in .bub{border-bottom-left-radius:5px}
+.m.out .bub{border-bottom-right-radius:5px}
+.bub.img{padding:4px}
+.bub.img img{display:block;max-width:100%;max-height:320px;border-radius:12px}
+.stk{font-size:64px;line-height:1.1}
+.stk img{width:120px;height:120px;object-fit:contain;display:block}
+.time{font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums;padding-inline:4px;white-space:nowrap}
+.lbl{font-size:.7rem;color:var(--muted);padding-inline:4px}
+.lbl.read{color:var(--accent)}
+.tk{display:inline-flex;vertical-align:-3px;margin-left:3px;color:var(--muted)}
+.tk.read{color:var(--accent)}
+.tk svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.day{align-self:center;font-size:.75rem;color:var(--muted);background:var(--chip);border-radius:999px;padding:2px 10px}
+
+.ind{display:flex;align-items:center;gap:5px;padding:12px 14px!important}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:bounce 1.2s infinite ease-in-out}
+.dot:nth-child(2){animation-delay:.15s}
+.dot:nth-child(3){animation-delay:.3s}
+.ind .mic{width:18px;height:18px;stroke:var(--rec);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
+.ind .rec{width:8px;height:8px;border-radius:50%;background:var(--rec);animation:pulse 1s infinite ease-in-out;margin-right:6px}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot,.ind .rec{animation:none;opacity:.8}}
+
+.voice{display:flex;align-items:center;gap:10px;min-width:210px}
+.vplay{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;flex:none}
+.m.out .vplay{background:var(--out-fg);color:var(--out)}
+.vplay svg{width:16px;height:16px;fill:currentColor;stroke:none}
+.vtrack{flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,currentColor 25%,transparent);position:relative;overflow:hidden}
+.vfill{position:absolute;inset:0 auto 0 0;width:0;background:currentColor}
+.vdur{font-size:.75rem;font-variant-numeric:tabular-nums;opacity:.85}
+.recbar{display:flex;align-items:center;gap:10px;padding-block:10px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.recbar .rdot{width:10px;height:10px;border-radius:50%;background:var(--rec);animation:pulse 1s infinite ease-in-out}
+.recbar .rt{flex:1;font-variant-numeric:tabular-nums;font-weight:500}
+.hint{font-size:.8rem;color:var(--muted);padding:8px 0;margin:0}
+@media (prefers-reduced-motion:reduce){.recbar .rdot{animation:none}}
+
+.panel{border-top:1px solid var(--line);padding-block:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:190px;overflow-y:auto}
+.grid button{aspect-ratio:1;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:34px}
+.grid button img{width:80%;height:80%;object-fit:contain}
+.grid .add{font-size:.75rem;color:var(--accent);font-weight:600;text-align:center;line-height:1.2;padding:4px}
+
+.bar{display:flex;align-items:center;gap:6px;padding-block:10px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.bar input[type=text]{flex:1;min-width:0;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:0 16px;font:inherit}
+.send{background:var(--accent);color:var(--accent-fg)}
+.send:hover{background:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.m{animation:pop .15s ease-out}@keyframes pop{from{opacity:0;transform:translateY(4px)}}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+
+<section class="view" id="listView">
+  <div class="top"><h1>Chats</h1></div>
+  <div class="list" id="chatList"></div>
+  <p class="note">Vorschau: Nachrichten bleiben nur in diesem Fenster. Die Kontakte antworten automatisch, Lesehaken, Tippen-Punkte und Online-Status sind simuliert. Das Mikrofon ist in dieser Vorschau gesperrt. Sprachnachrichten funktionieren, sobald die Seite auf einer eigenen https-Adresse liegt.</p>
+</section>
+
+<section class="view" id="chatView" hidden>
+  <div class="top">
+    <button class="icon" id="back" aria-label="Zurück zur Chatliste"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="av sm" id="hAv"></div>
+    <div class="who"><b id="hName"></b><span id="hStat"></span></div>
+  </div>
+  <div class="msgs" id="msgs"></div>
+  <div class="panel" id="stickers" hidden>
+    <div class="grid" id="stickerGrid"></div>
+  </div>
+  <p class="hint" id="hint" role="status" hidden></p>
+  <form class="bar" id="composer" autocomplete="off">
+    <button type="button" class="icon" id="stkBtn" aria-label="Sticker" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button>
+    <button type="button" class="icon" id="imgBtn" aria-label="Bilder senden"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+    <input type="text" id="txt" placeholder="Nachricht" aria-label="Nachricht schreiben" enterkeyhint="send">
+    <button type="button" class="icon" id="micBtn" aria-label="Sprachnachricht aufnehmen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button type="submit" class="icon send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+  <div class="recbar" id="recBar" hidden>
+    <button type="button" class="icon" id="recCancel" aria-label="Aufnahme verwerfen"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    <span class="rdot"></span><span class="rt" id="rt">0:00</span>
+    <button type="button" class="icon send" id="recSend" aria-label="Sprachnachricht senden"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <input type="file" id="imgIn" accept="image/*" multiple hidden>
+  <input type="file" id="stkIn" accept="image/*" hidden>
+</section>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var fmt=function(d){return d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
+  var now=function(){return new Date()};
+  var RANK={sent:0,delivered:1,read:2};
+  var LABEL={sent:'Gesendet',delivered:'Zugestellt',read:'Gelesen'};
+  var mk=function(n,h,msgs,unread,online,seen){return {name:n,hue:h,msgs:msgs,unread:unread||0,online:online,seen:seen||'',typing:0,rec:0,tok:0}};
+  var t0=new Date();t0.setMinutes(t0.getMinutes()-42);
+  var chats=[
+    mk('Anna Berger',210,[{from:'in',type:'text',v:'Kommst du heute Abend mit zum Training?',t:t0}],1,true),
+    mk('Lena',340,[{from:'in',type:'text',v:'Wer bringt den Kuchen am Sonntag mit?',t:t0}],3,false,'zuletzt online heute 21:48'),
+    mk('Mo',150,[{from:'out',type:'text',v:'Ich schick dir gleich die Fotos.',t:t0,st:'read'},{from:'in',type:'text',v:'Perfekt, danke dir!',t:t0}],0,false,'zuletzt online heute 20:15'),
+    mk('Jonas',30,[{from:'in',type:'text',v:'Meeting ist auf 15 Uhr verschoben.',t:t0}],0,true)
+  ];
+  var replies=['Klingt gut!','Ja, sehr gerne.','Hahaha, stimmt.','Ich melde mich gleich.','Okay, bis später!','Super, danke dir!'];
+  var stickers=['😂','😍','🔥','👍','🎉','😭','🤔','🙏','😎','❤️','🥳','😴'].map(function(e){return {kind:'emoji',v:e}});
+  var cur=null;
+
+  function initials(n){return n.split(' ').map(function(p){return p[0]}).join('').slice(0,2).toUpperCase()}
+  function avatar(c,cls){var a=document.createElement('div');a.className='av'+(cls?' '+cls:'')+(c.online?' on':'');a.style.background='hsl('+c.hue+' 50% 42%)';a.textContent=initials(c.name);return a}
+  function activity(c){return c.typing?'schreibt…':c.rec?'nimmt Sprachnachricht auf…':''}
+  function lastText(c){var m=c.msgs[c.msgs.length-1];if(!m)return 'Noch keine Nachrichten';
+    var p=m.from==='out'?'Du: ':'';
+    if(m.type==='voice')return p+'🎤 Sprachnachricht ('+mmss(m.dur)+')';
+    if(m.type==='image')return p+'📷 Bild';if(m.type==='sticker')return p+'Sticker';return p+m.v}
+
+  function renderList(){
+    var l=$('chatList');l.textContent='';
+    chats.forEach(function(c,i){
+      var r=document.createElement('button');r.className='row';r.type='button';
+      r.appendChild(avatar(c));
+      var mid=document.createElement('div');mid.className='mid';
+      var b=document.createElement('b');b.textContent=c.name;
+      var s=document.createElement('span');var act=activity(c);
+      if(act){s.className='act';s.textContent=act}else{s.textContent=lastText(c)}
+      mid.append(b,s);
+      var meta=document.createElement('div');meta.className='meta';
+      var m=c.msgs[c.msgs.length-1];
+      var tm=document.createElement('span');tm.textContent=m?fmt(m.t):'';meta.appendChild(tm);
+      if(c.unread){var bd=document.createElement('span');bd.className='badge';bd.textContent=c.unread;meta.appendChild(bd)}
+      r.append(mid,meta);
+      r.addEventListener('click',function(){open(i)});
+      l.appendChild(r);
+    });
+  }
+
+  var TICK1='<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+  var TICK2='<path d="M2 12.5l4.5 4.5L16 7.5"/><path d="M11 16.5l1 1L22 7.5"/>';
+  function paintStatus(m){
+    if(!m.stEl)return;
+    var s=m.st||'sent';
+    m.stEl.className='tk'+(s==='read'?' read':'');
+    m.stEl.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(s==='sent'?TICK1:TICK2)+'</svg>';
+    m.stEl.setAttribute('title',LABEL[s]);
+  }
+  function paintLabel(c){
+    var last=null;
+    c.msgs.forEach(function(m){if(m.from==='out'){if(m.lblEl){m.lblEl.remove();m.lblEl=null}last=m}});
+    if(last&&last.wEl){
+      var l=document.createElement('span');l.className='lbl'+(last.st==='read'?' read':'');l.textContent=LABEL[last.st||'sent'];
+      last.wEl.appendChild(l);last.lblEl=l;
+    }
+  }
+  function bubble(m){
+    var w=document.createElement('div');w.className='m '+m.from;
+    if(m.type==='sticker'){
+      var s=document.createElement('div');s.className='stk';
+      if(m.kind==='img'){var im=document.createElement('img');im.src=m.v;im.alt='Sticker';s.appendChild(im)}else{s.textContent=m.v}
+      w.appendChild(s);
+    }else if(m.type==='voice'){
+      w.appendChild(voiceBubble(m));
+    }else if(m.type==='image'){
+      var b=document.createElement('div');b.className='bub img';
+      var im2=document.createElement('img');im2.src=m.v;im2.alt='Gesendetes Bild';b.appendChild(im2);w.appendChild(b);
+    }else{
+      var bb=document.createElement('div');bb.className='bub';bb.textContent=m.v;w.appendChild(bb);
+    }
+    var t=document.createElement('span');t.className='time';t.textContent=fmt(m.t);
+    if(m.from==='out'){m.stEl=document.createElement('span');t.appendChild(m.stEl);paintStatus(m)}
+    w.appendChild(t);
+    m.wEl=w;
+    return w;
+  }
+
+  function statusLine(c){
+    var a=activity(c);
+    if(a)return {t:a,cls:'act'};
+    if(c.online)return {t:'online',cls:'on'};
+    return {t:c.seen||'offline',cls:''};
+  }
+  function typingEl(c){
+    var w=document.createElement('div');w.className='m in';w.id='typingEl';
+    var b=document.createElement('div');b.className='bub ind';b.setAttribute('role','status');
+    b.setAttribute('aria-label',activity(c));
+    if(c.rec){
+      b.innerHTML='<span class="rec"></span><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+    }
+    for(var i=0;i<3;i++){var d=document.createElement('span');d.className='dot';b.appendChild(d)}
+    w.appendChild(b);return w;
+  }
+  function refresh(){
+    renderList();
+    if(cur===null)return;
+    var c=chats[cur];
+    var st=statusLine(c);var hs=$('hStat');hs.textContent=st.t;hs.className=st.cls;
+    $('hAv').classList.toggle('on',!!c.online);
+    var box=$('msgs');var old=$('typingEl');if(old)old.remove();
+    if(c.typing||c.rec){box.appendChild(typingEl(c));box.scrollTop=box.scrollHeight}
+  }
+  function renderMsgs(){
+    var box=$('msgs');box.textContent='';
+    var d=document.createElement('div');d.className='day';d.textContent='Heute';box.appendChild(d);
+    chats[cur].msgs.forEach(function(m){box.appendChild(bubble(m))});
+    paintLabel(chats[cur]);
+    box.scrollTop=box.scrollHeight;
+  }
+  function push(m,idx){
+    var c=chats[idx];c.msgs.push(m);
+    if(cur===idx){
+      var old=$('typingEl');if(old)old.remove();
+      $('msgs').appendChild(bubble(m));paintLabel(c);$('msgs').scrollTop=$('msgs').scrollHeight;
+    }else if(m.from==='in'){c.unread++}
+    refresh();
+  }
+  function setSt(c,s){
+    c.msgs.forEach(function(m){if(m.from==='out'&&RANK[m.st||'sent']<RANK[s]){m.st=s;paintStatus(m)}});
+    paintLabel(c);
+  }
+
+  function lastOut(c){for(var i=c.msgs.length-1;i>=0;i--){if(c.msgs[i].from==='out')return c.msgs[i]}return null}
+  function flow(idx){
+    var c=chats[idx];var tok=c.tok=c.tok+1;c.typing=0;c.rec=0;
+    function at(ms,fn){setTimeout(function(){if(c.tok===tok)fn()},ms)}
+    var t=0;
+    if(!c.online){t=4000;at(t,function(){c.online=true;refresh()})}
+    at(t+600,function(){setSt(c,'delivered')});
+    at(t+1500,function(){setSt(c,'read')});
+    var voice=Math.random()<0.3;
+    at(t+2300,function(){if(voice)c.rec=1;else c.typing=1;refresh()});
+    at(t+4800,function(){
+      c.typing=0;c.rec=0;
+      var m=lastOut(c);var r;
+      if(voice)r={type:'text',v:'Wollte dir eine Sprachnachricht schicken, tippe aber lieber 😄'};
+      else if(m&&m.type==='voice')r={type:'text',v:'Hab deine Sprachnachricht angehört 👍'};
+      else if(m&&m.type==='image')r={type:'text',v:'Cooles Bild!'};
+      else if(m&&m.type==='sticker')r=m.kind==='emoji'?{type:'sticker',kind:'emoji',v:stickers[Math.floor(Math.random()*12)].v}:{type:'text',v:'Haha, der Sticker ist gut.'};
+      else r={type:'text',v:replies[Math.floor(Math.random()*replies.length)]};
+      r.from='in';r.t=now();push(r,idx);
+    });
+  }
+  function send(m){
+    m.from='out';m.t=now();m.st='sent';var idx=cur;push(m,idx);flow(idx);
+  }
+
+  function open(i){
+    cur=i;chats[i].unread=0;
+    var h=$('hAv');var a=avatar(chats[i],'sm');a.id='hAv';h.replaceWith(a);
+    $('hName').textContent=chats[i].name;
+    $('listView').hidden=true;$('chatView').hidden=false;
+    renderMsgs();refresh();
+  }
+  function close(){stopRec(true);hint('');cur=null;$('chatView').hidden=true;$('listView').hidden=false;$('stickers').hidden=true;$('stkBtn').setAttribute('aria-expanded','false');renderList()}
+
+  function renderStickers(){
+    var g=$('stickerGrid');g.textContent='';
+    stickers.forEach(function(s){
+      var b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Sticker senden');
+      if(s.kind==='img'){var im=document.createElement('img');im.src=s.v;im.alt='';b.appendChild(im)}else{b.textContent=s.v}
+      b.addEventListener('click',function(){send({type:'sticker',kind:s.kind,v:s.v});toggleStickers(false)});
+      g.appendChild(b);
+    });
+    var a=document.createElement('button');a.type='button';a.className='add';a.textContent='+ Eigener Sticker';
+    a.addEventListener('click',function(){$('stkIn').click()});g.appendChild(a);
+  }
+  function toggleStickers(on){
+    var show=typeof on==='boolean'?on:$('stickers').hidden;
+    $('stickers').hidden=!show;$('stkBtn').setAttribute('aria-expanded',String(show));
+    if(show)$('msgs').scrollTop=$('msgs').scrollHeight;
+  }
+
+  $('back').addEventListener('click',close);
+  $('stkBtn').addEventListener('click',function(){toggleStickers()});
+  $('imgBtn').addEventListener('click',function(){$('imgIn').click()});
+  $('imgIn').addEventListener('change',function(e){
+    Array.prototype.forEach.call(e.target.files,function(f){send({type:'image',v:URL.createObjectURL(f)})});
+    e.target.value='';
+  });
+  $('stkIn').addEventListener('change',function(e){
+    var f=e.target.files[0];if(f){stickers.push({kind:'img',v:URL.createObjectURL(f)});renderStickers()}
+    e.target.value='';
+  });
+  $('composer').addEventListener('submit',function(e){
+    e.preventDefault();var v=$('txt').value.trim();if(!v)return;
+    $('txt').value='';send({type:'text',v:v});
+  });
+
+  /* Sprachnachrichten: Aufnahme ohne Zeitlimit, Wiedergabe mit Fortschrittsbalken */
+  var rec=null;
+  function mmss(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+  function hint(t){var h=$('hint');h.textContent=t;h.hidden=!t}
+  function showRec(on){$('composer').hidden=on;$('recBar').hidden=!on}
+  var PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  var PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+  function voiceBubble(m){
+    var b=document.createElement('div');b.className='bub voice';
+    var btn=document.createElement('button');btn.type='button';btn.className='vplay';
+    btn.setAttribute('aria-label','Sprachnachricht abspielen');btn.innerHTML=PLAY;
+    var tr=document.createElement('div');tr.className='vtrack';
+    var fill=document.createElement('div');fill.className='vfill';tr.appendChild(fill);
+    var du=document.createElement('span');du.className='vdur';du.textContent=mmss(m.dur);
+    var au=new Audio(m.v);
+    au.addEventListener('timeupdate',function(){fill.style.width=Math.min(100,au.currentTime/Math.max(m.dur,au.currentTime,1)*100)+'%'});
+    au.addEventListener('play',function(){btn.innerHTML=PAUSE});
+    au.addEventListener('pause',function(){btn.innerHTML=PLAY});
+    au.addEventListener('ended',function(){btn.innerHTML=PLAY;fill.style.width='0'});
+    btn.addEventListener('click',function(){if(au.paused){au.play().catch(function(){})}else{au.pause()}});
+    b.append(btn,tr,du);return b;
+  }
+  function startRec(){
+    if(rec)return;hint('');
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
+      hint('Aufnehmen geht hier nicht: Die Vorschau sperrt das Mikrofon. Auf einer eigenen https-Webseite funktioniert es.');return}
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      var mr=new MediaRecorder(stream);var chunks=[];var t0=Date.now();
+      var r={mr:mr,cancel:false,timer:null};
+      mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+      mr.onstop=function(){
+        clearInterval(r.timer);stream.getTracks().forEach(function(t){t.stop()});rec=null;showRec(false);
+        if(r.cancel||!chunks.length)return;
+        var blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
+        send({type:'voice',v:URL.createObjectURL(blob),dur:(Date.now()-t0)/1000});
+      };
+      rec=r;mr.start();showRec(true);$('rt').textContent='0:00';
+      r.timer=setInterval(function(){$('rt').textContent=mmss((Date.now()-t0)/1000)},250);
+    }).catch(function(){
+      hint('Mikrofon gesperrt oder nicht erlaubt. In der Vorschau ist es gesperrt. Auf einer eigenen https-Webseite fragt der Browser nach der Erlaubnis.');
+    });
+  }
+  function stopRec(cancel){if(!rec)return;rec.cancel=!!cancel;if(rec.mr.state!=='inactive')rec.mr.stop()}
+  $('micBtn').addEventListener('click',startRec);
+  $('recCancel').addEventListener('click',function(){stopRec(true)});
+  $('recSend').addEventListener('click',function(){stopRec(false)});
+
+  renderList();renderStickers();
+})();
+</script>
+
+</html>
